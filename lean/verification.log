@@ -1,0 +1,96 @@
+2026-12-15 12:30:30Z
+098E66771DC0DB1BB11F2EE26D94FDFD4385F6955E3E3F44431AA87A97C1CD96  lean-toolchain
+D955BF81DEDA9020FEF9BAC211313723641040CAFDAD3B2CF1967ACE33DABB31  lakefile.toml
+A4FB29F18923C939B95C3F9FD4C0736BBAEC007F2217B13A749CD56CA2B2BDC9  lake-manifest.json
+0447F5EC0F617592E57E5D37CDD968A5F4D5214841FF4D2C7E28FC52DCE574CA  Bell.lean
+1C7468DD07C41C0A53077E1DD224434462B06E2AB957422CE7D16622EFC7AC68  Bell/Statement.lean
+E944FBE3A5FDE66094DC3433B240EE403225934D5CED7B6FB2B1CD6D6CEEC784  Bell/Counterexample.lean
+5250E7B146931215205215B41B2D9C4DFF27FF98A22BFAF19BC4C5C8301AFA69  Check.lean
+> lean --version
+Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+exit 0, 0.15 s
+> lake --version
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+exit 0, 0.13 s
+> git -C .lake/packages/mathlib rev-parse HEAD
+fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+exit 0, 0.08 s
+> lake clean bell
+exit 0, 4.83 s
+> lake build
+✔ [5064/5070] Built Bell.Statement (10s)
+✔ [5066/5070] Built Bell.Counterexample (13s)
+✔ [5068/5070] Built Bell (10s)
+Build completed successfully (5070 jobs).
+exit 0, 40.80 s
+> lake env lean -DwarningAsError=true Bell/Statement.lean
+exit 0, 16.01 s
+> lake env lean -DwarningAsError=true Bell/Counterexample.lean
+exit 0, 18.64 s
+> lake env lean -DwarningAsError=true Check.lean
+def Bell.Sharp : {d : ℕ} → Bell.Op d → Prop :=
+fun {d} X => Matrix.IsHermitian X ∧ X * X = 1
+def Bell.sign : Bool → ℝ :=
+fun t => if t = true then 1 else -1
+def Bell.value : {n m : ℕ} → Bell.Coeff n m → Bell.Signs n → Bell.Signs m → ℝ :=
+fun {n m} M s t => ∑ x, ∑ y, Bell.sign (s x) * M x y * Bell.sign (t y)
+def Bell.betaC : {n m : ℕ} → Bell.Coeff n m → ℝ :=
+fun {n m} M => Finset.univ.sup' ⋯ fun p => Bell.value M p.1 p.2
+def Bell.bellOp : {n m a b : ℕ} →
+  Bell.Coeff n m → (Fin n → Bell.Op a) → (Fin m → Bell.Op b) → Matrix (Fin a × Fin b) (Fin a × Fin b) ℂ :=
+fun {n m a b} M A B => ∑ x, ∑ y, ↑(M x y) • Matrix.kroneckerMap (fun x1 x2 => x1 * x2) (A x) (B y)
+def Bell.betaQ : {n m a b : ℕ} → Bell.Coeff n m → (Fin n → Bell.Op a) → (Fin m → Bell.Op b) → ℝ :=
+fun {n m a b} M A B => ‖Bell.bellOp M A B‖
+def Bell.score : {d : ℕ} → Bell.Op d → Bell.Op d → ℝ :=
+fun {d} X Y => ‖X * Y - Y * X‖ / 4
+def Bell.penalty : {n m a b : ℕ} → Bell.Coeff n m → (Fin n → Bell.Op a) → (Fin m → Bell.Op b) → ℝ :=
+fun {n m a b} M A B =>
+  4 *
+    ∑ x,
+      ∑ x',
+        ∑ y, ∑ y', if x ≠ x' ∧ y ≠ y' then |M x y * M x' y'| * Bell.score (A x) (A x') * Bell.score (B y) (B y') else 0
+def Bell.Conjecture1 : Prop :=
+∀ (n m a b : ℕ),
+  0 < n →
+    0 < m →
+      0 < a →
+        0 < b →
+          ∀ (M : Bell.Coeff n m) (A : Fin n → Bell.Op a) (B : Fin m → Bell.Op b),
+            (∀ (x : Fin n), Bell.Sharp (A x)) →
+              (∀ (y : Fin m), Bell.Sharp (B y)) → Bell.betaQ M A B ^ 2 ≤ Bell.betaC M ^ 2 + Bell.penalty M A B
+Bell.Example.sharp_obs (i : Fin 3) : Bell.Sharp (Bell.Example.obs i)
+Bell.Example.both_signs (i : Fin 3) :
+  ∃ p q, p ≠ 0 ∧ q ≠ 0 ∧ Matrix.mulVec (Bell.Example.obs i) p = p ∧ Matrix.mulVec (Bell.Example.obs i) q = -q
+Bell.Example.classical : Bell.betaC Bell.Example.M = 3
+Bell.Example.norm_comm : ‖Bell.Example.Z * Bell.Example.X - Bell.Example.X * Bell.Example.Z‖ = 2
+Bell.Example.penalty_eq : Bell.penalty Bell.Example.M Bell.Example.obs Bell.Example.obs = 4
+Bell.Example.action :
+  (Bell.bellOp Bell.Example.M Bell.Example.obs Bell.Example.obs).mulVec Bell.Example.v = Bell.Example.w
+Bell.Example.input_sq : ‖Bell.Example.euclid Bell.Example.v‖ ^ 2 = 10
+Bell.Example.output_sq : ‖Bell.Example.euclid Bell.Example.w‖ ^ 2 = 146
+Bell.Example.quantum_lower : 73 / 5 ≤ Bell.betaQ Bell.Example.M Bell.Example.obs Bell.Example.obs ^ 2
+Bell.Example.gap :
+  8 / 5 ≤
+    Bell.betaQ Bell.Example.M Bell.Example.obs Bell.Example.obs ^ 2 -
+      (Bell.betaC Bell.Example.M ^ 2 + Bell.penalty Bell.Example.M Bell.Example.obs Bell.Example.obs)
+Bell.not_conjecture1 : ¬Bell.Conjecture1
+'Bell.Example.both_signs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Bell.Example.gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Bell.not_conjecture1' depends on axioms: [propext, Classical.choice, Quot.sound]
+exit 0, 16.30 s
+> lake env leanchecker --verbose Bell
+exit -1073741819, 29.48 s
+Exception: <project>\lean\verify.ps1:15
+Line |
+  15 |          if ($code -ne 0) { throw "$Exe failed with exit code $code" }
+     |                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | lake failed with exit code -1073741819
+
+Corrective run after the batch checker exit above. Same build artifacts. Started at 2026-12-15 12:33:06Z.
+LEAN_NUM_THREADS=1
+> lake env leanchecker --verbose Bell.Statement
+replaying Bell.Statement
+exit 0, 27.0572694 s
+> lake env leanchecker --verbose Bell.Counterexample
+replaying Bell.Counterexample
+exit 0, 24.818916 s
